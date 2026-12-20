@@ -468,9 +468,24 @@ async def main() -> None:
              asyncio.create_task(self_ping())]
     me = await bot.get_me()
     print(f"\nБот @{me.username} запущен. Пока это окно открыто — он работает. Закрыть: Ctrl+C\n")
+
+    # Второй бот — рандомайзер — крутится в этом же процессе, если задан его токен.
+    pollers = [dp.start_polling(bot)]
+    rnd_token = os.getenv("RANDOM_BOT_TOKEN", "").strip()
+    rnd_bot = None
+    if rnd_token:
+        import random_bot
+        rnd_bot = Bot(rnd_token, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
+        await rnd_bot.set_my_commands([
+            BotCommand(command="coin", description="Орёл или решка"),
+            BotCommand(command="number", description="Число от 1 до 10"),
+        ])
+        pollers.append(random_bot.dp.start_polling(rnd_bot, handle_signals=False))
     try:
-        await dp.start_polling(bot)
+        await asyncio.gather(*pollers)
     finally:
+        if rnd_bot:
+            await rnd_bot.session.close()
         for t in tasks:
             t.cancel()
         if health:
